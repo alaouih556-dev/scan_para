@@ -1,38 +1,25 @@
-# ParaStock V1.1 – Vercel
+# ParaStock V3 — Vercel
 
-Prototype mobile-first d'inventaire initial. Pas de compte, pas de base de données distante. Scan EAN/UPC, recherche multi-API, saisie manuelle, quantité, export CSV.
+Inventaire par code-barres : contrôles GS1, recherche multi-source automatique, comparaison prudente, bip, sauvegarde locale et export CSV.
 
-## Mise en ligne
-1. Extraire le ZIP. Créer un nouveau dépôt GitHub (privé conseillé), et y placer **le contenu** du dossier ParaStock_Vercel.
-2. Depuis https://vercel.com/new, importer le dépôt.
-3. Sélectionner Framework Preset : Other. Root Directory : la racine qui contient package.json, api/, public/ et vercel.json.
-4. Les commandes sont déjà dans vercel.json : npm install, npm run build, Output Directory dist.
-5. Deploy. Aucune variable d'environnement ni clé API nécessaire.
-6. Ouvrir l'URL HTTPS du déploiement sur téléphone. Sur iPhone Safari : Partager > Sur l'écran d'accueil > Ouvrir comme app web, Ajouter. Autoriser l'accès caméra.
+## Mise à jour
+**Avant mise à jour, exportez l'inventaire existant.** Remplacez les anciens fichiers du dépôt GitHub par le contenu de ParaStock_V3, y compris la suppression de api/web-search.js (ancien endpoint). Commit puis push. Gardez l'URL de production existante afin de conserver le localStorage. Vercel déploie automatiquement. Sur iPhone, fermez et rouvrez l'application après déploiement pour mettre à jour le service worker.
 
-Alternative depuis PowerShell, dans le dossier :
-```
-npx vercel
-npx vercel --prod
-```
-Pour un test local avec les fonctions, utiliser `npx vercel dev`. `npm test` vérifie le traitement des API avec des réponses simulées.
+Configuration Vercel : framework Other, npm install, npm run build, output dist (déjà configurés dans vercel.json).
+- SERPER_API_KEY : clé privée existante (obligatoire seulement pour la recherche Google automatique).
+- SEARCH_ACCESS_CODE : inutile en V3 ; vous pouvez la supprimer de Vercel.
+- WEB_DAILY_LIMIT : optionnel, maximum de recherches Google par instance chaude / 24 h (200 par défaut). Il ne s'agit pas d'un quota global persistant.
 
-## Comptage
-Scanner un nouveau code : le nom et la marque sont recherchés sur Open Beauty Facts, Open Food Facts puis UPCitemdb. Si non trouvé, enregistrer le nom manuellement. Les scans suivants du même code ajoutent une unité. Pour éviter les doublons quand un produit reste devant la caméra, éloigner le code au moins 2 secondes ou utiliser +1. Les quantités sont modifiables. Export CSV à ouvrir dans Excel ; définir la colonne code_barres comme texte pour préserver les zéros initiaux.
+Aucun code d'accès à saisir sur téléphone. La clé Serper reste uniquement côté serveur. L'URL et l'API sont toutefois publiques : des tiers peuvent consommer les crédits. Ne pas activer de paiement automatique, surveiller le quota et protéger le déploiement avant une utilisation commerciale. Le plan Vercel Hobby est réservé aux usages personnels/non commerciaux.
 
-## À savoir
-- Données enregistrées par navigateur/appareil et URL : pas de synchronisation entre PC et téléphone. Utiliser l'URL de production stable. Exporter régulièrement.
-- Les API gratuites sont limitées ; couverture des références marocaines non garantie. Seuls les nouveaux codes sont transmis aux fournisseurs externes. Les données de catalogue externe doivent être vérifiées et les licences respectées avant publication.
-- La caméra utilise BarcodeDetector quand disponible, sinon ZXing installé au build. HTTPS est nécessaire sur mobile.
-- Aucune authentification : l'URL et la route API ne sont pas privées. Ne pas utiliser pour des données confidentielles.
-- Le plan Hobby Vercel est réservé aux usages personnels / non commerciaux ; respecter le plan applicable à l'utilisation professionnelle.
-- Build et déploiement Vercel réels et essai caméra physique à vérifier après import.
+## Utilisation
+La caméra émet un bip à la détection d'un code valide (volume et restrictions audio de l'appareil applicables). Un code identique est ignoré tant qu'un **code différent** n'a pas été détecté ou que le scanner n'a pas été fermé/réouvert. Pour compter plusieurs unités identiques, utiliser +1 ou modifier la quantité. Présenter un seul code à la caméra à la fois. Le bip signifie « code détecté », pas « identité confirmée ».
 
-## V1.2 — recherche web de secours
-Sans configuration supplémentaire, la fiche d'un produit introuvable contient un lien Google avec le code exact. Elle reste éditable.
+Les recherches Open Beauty Facts, Open Food Facts, UPCitemdb et Google (si Serper configuré) sont lancées automatiquement pour les nouvelles références non présentes dans le registre vérifié. L'application rapproche les titres et les conditionnements. Deux résultats compatibles et aucune contradiction : ajout automatique. Un résultat unique ou contradictoire : une seule proposition préremplie à vérifier sur l'emballage. Aucun résultat : saisir le nom. Les recherches externes ne garantissent pas la véracité, y compris lorsque plusieurs sites répètent une même erreur. UPCitemdb a des limites de fréquence ; les quotas peuvent empêcher certaines recherches.
 
-Pour le web automatique, créer un compte https://serper.dev et une clé API. Serper annonce 2 500 requêtes offertes à l'inscription (pas un quota mensuel garanti). Dans Vercel > Settings > Environment Variables, ajouter :
-- SERPER_API_KEY : clé Serper (secrète côté serveur).
-- SEARCH_ACCESS_CODE : un mot de passe long et aléatoire, communiqué uniquement à l'équipe autorisée. Il protège l'accès à la recherche par API ; ce n'est pas une authentification complète de toute l'application.
-Puis redéployer. Lors d'un produit non trouvé, ouvrir Suggestions web et entrer le code d'accès une fois par session. Les produits non trouvés suivants déclenchent automatiquement cette recherche. Seuls les résultats contenant le code exact dans le titre, l'URL ou l'extrait sont proposés. Contrôler le nom avec l'emballage et corriger le titre au besoin avant d'enregistrer. Si aucun résultat ou quota épuisé, le lien Google et la saisie manuelle restent disponibles.
-L'accès aux API publiques reste non authentifié et l'application reste une version de test. Ne pas activer de paiement automatique chez le fournisseur ; surveiller les crédits et les accès.
+## Corrections
+Registre initial de cinq codes vérifiés à partir de sources publiques : deux CeraVe, Pure Encapsulations, Santarome, et CEDOL (conflit avec Plantil : vérification physique obligatoire avant confirmation).
+123456789012 et d'autres codes d'exemple connus ne sont pas ajoutés. Les anciennes fiches correspondantes sont marquées à vérifier sans supprimer la quantité ; supprimer la fiche de test après vérification. Les anciens résultats correspondant au registre sont mis à jour à la première ouverture, excepté les fiches confirmées manuellement en V3. CEDOL reste signalé à vérifier. Les autres fiches déjà présentes ne sont pas automatiquement revalidées. L'export conserve les références douteuses en les signalant dans la colonne statut.
+
+## Tests et limites
+`npm test` : neuf tests simulés (checksum, codes test, corrections, compatibilité/contradiction, appel Google et fonction Vercel). Il faut tester le déploiement Vercel, la caméra, le son iPhone et l'appel Serper réel. Le registre initial ne garantit pas une couverture globale. Les données demeurent uniquement dans le navigateur et ne sont pas synchronisées entre appareils ; sauvegarder régulièrement. Vérifier les droits de réutilisation des données avant publication sur le site du client.

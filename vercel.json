@@ -7,9 +7,6 @@
   "functions": {
     "api/lookup.js": {
       "maxDuration": 30
-    },
-    "api/web-search.js": {
-      "maxDuration": 20
     }
   },
   "headers": [
