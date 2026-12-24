@@ -1,25 +1,48 @@
-# ParaStock V3 — Vercel
+# ParaStock V4 — version collaborative
 
-Inventaire par code-barres : contrôles GS1, recherche multi-source automatique, comparaison prudente, bip, sauvegarde locale et export CSV.
+Interface mobile Scanner / Inventaire / Admin, identification par EAN/UPC, bip et anti-double scan, photo quand disponible, saisie manuelle seulement si nécessaire, quantités et journal partagé. PWA pour Android et iPhone.
 
-## Mise à jour
-**Avant mise à jour, exportez l'inventaire existant.** Remplacez les anciens fichiers du dépôt GitHub par le contenu de ParaStock_V3, y compris la suppression de api/web-search.js (ancien endpoint). Commit puis push. Gardez l'URL de production existante afin de conserver le localStorage. Vercel déploie automatiquement. Sur iPhone, fermez et rouvrez l'application après déploiement pour mettre à jour le service worker.
+## 1. Test immédiat sans Supabase
+Sur Windows, décompressez le ZIP puis double-cliquez sur **LANCER_DEMO_WINDOWS.bat** (Node.js requis), ou lancez `npm start`. Ouvrez http://localhost:3000. Choisissez **Démo admin** ou **Démo agent** (aucun mot de passe). Les données fictives restent sur le navigateur ; elles ne sont pas synchronisées et ne seront pas utilisées dans le stock réel. Les 5 références connues sont disponibles en démo ; les autres demandent une saisie manuelle. Pour tester la caméra en démo, installez aussi ZXing via npm install (Internet) ; le navigateur doit autoriser la caméra.
+Codes test réels du registre : 3455540004532, 3606000537699, 3606000537361, 1210000900005. 6118000180913 demande une vérification ; 123456789012 est rejeté.
 
-Configuration Vercel : framework Other, npm install, npm run build, output dist (déjà configurés dans vercel.json).
-- SERPER_API_KEY : clé privée existante (obligatoire seulement pour la recherche Google automatique).
-- SEARCH_ACCESS_CODE : inutile en V3 ; vous pouvez la supprimer de Vercel.
-- WEB_DAILY_LIMIT : optionnel, maximum de recherches Google par instance chaude / 24 h (200 par défaut). Il ne s'agit pas d'un quota global persistant.
+## 2. Stock partagé réel : Supabase
+Créer un NOUVEAU projet sur https://supabase.com/dashboard.
+1. Dans SQL Editor, ouvrir une nouvelle requête et exécuter le contenu de **supabase/setup.sql**. Le script crée tables, contrôle d'accès RLS, fonctions de comptage atomique et journal, bucket photo.
+2. Authentication > Users > Add user : créer un compte admin et un compte par agent avec adresse e-mail et mot de passe distincts. Confirmer les e-mails. Dans les réglages Auth, désactiver l'inscription publique si elle est activée.
+3. Attribuer les rôles : dans SQL Editor, adapter puis exécuter :
 
-Aucun code d'accès à saisir sur téléphone. La clé Serper reste uniquement côté serveur. L'URL et l'API sont toutefois publiques : des tiers peuvent consommer les crédits. Ne pas activer de paiement automatique, surveiller le quota et protéger le déploiement avant une utilisation commerciale. Le plan Vercel Hobby est réservé aux usages personnels/non commerciaux.
+```sql
+insert into public.profiles(id,display_name,role)
+select id,'Abdelhamid','admin' from auth.users where email='ton-email@example.com'
+on conflict(id) do update set display_name=excluded.display_name, role='admin';
 
-## Utilisation
-La caméra émet un bip à la détection d'un code valide (volume et restrictions audio de l'appareil applicables). Un code identique est ignoré tant qu'un **code différent** n'a pas été détecté ou que le scanner n'a pas été fermé/réouvert. Pour compter plusieurs unités identiques, utiliser +1 ou modifier la quantité. Présenter un seul code à la caméra à la fois. Le bip signifie « code détecté », pas « identité confirmée ».
+insert into public.profiles(id,display_name,role)
+select id,'Agent 1','agent' from auth.users where email='agent1@example.com'
+on conflict(id) do nothing;
+```
 
-Les recherches Open Beauty Facts, Open Food Facts, UPCitemdb et Google (si Serper configuré) sont lancées automatiquement pour les nouvelles références non présentes dans le registre vérifié. L'application rapproche les titres et les conditionnements. Deux résultats compatibles et aucune contradiction : ajout automatique. Un résultat unique ou contradictoire : une seule proposition préremplie à vérifier sur l'emballage. Aucun résultat : saisir le nom. Les recherches externes ne garantissent pas la véracité, y compris lorsque plusieurs sites répètent une même erreur. UPCitemdb a des limites de fréquence ; les quotas peuvent empêcher certaines recherches.
+Répéter le deuxième INSERT pour chaque agent. Ne pas oublier de remplacer les adresses. Seuls les comptes actifs ayant un profil ont accès au stock. Pour désactiver un agent, faire `update public.profiles set active=false where id=(select id from auth.users where email='agent1@example.com');` depuis SQL Editor. La création des comptes et l'attribution des rôles se font dans Supabase, pas dans l'application.
 
-## Corrections
-Registre initial de cinq codes vérifiés à partir de sources publiques : deux CeraVe, Pure Encapsulations, Santarome, et CEDOL (conflit avec Plantil : vérification physique obligatoire avant confirmation).
-123456789012 et d'autres codes d'exemple connus ne sont pas ajoutés. Les anciennes fiches correspondantes sont marquées à vérifier sans supprimer la quantité ; supprimer la fiche de test après vérification. Les anciens résultats correspondant au registre sont mis à jour à la première ouverture, excepté les fiches confirmées manuellement en V3. CEDOL reste signalé à vérifier. Les autres fiches déjà présentes ne sont pas automatiquement revalidées. L'export conserve les références douteuses en les signalant dans la colonne statut.
+**Les données de V1–V3 étaient locales : elles ne sont pas importées automatiquement.** Exportez l'ancien CSV avant de mettre à jour. La V4 démarre un inventaire vide ; n'importe pas les tests précédents dans le stock réel sans contrôle.
 
-## Tests et limites
-`npm test` : neuf tests simulés (checksum, codes test, corrections, compatibilité/contradiction, appel Google et fonction Vercel). Il faut tester le déploiement Vercel, la caméra, le son iPhone et l'appel Serper réel. Le registre initial ne garantit pas une couverture globale. Les données demeurent uniquement dans le navigateur et ne sont pas synchronisées entre appareils ; sauvegarder régulièrement. Vérifier les droits de réutilisation des données avant publication sur le site du client.
+## 3. Vercel
+Remplacer **le contenu entier** du dépôt par le contenu du dossier ParaStock_V4 (garder le dossier .git). Supprimer les anciens fichiers qui ne figurent pas dans cette version, notamment api/web-search.js et les anciens tests. Commiter, pousser. Réglages préremplis dans vercel.json (Other / npm install / npm run build / dist).
+Dans Vercel > Project > Settings > Environment Variables :
+- SUPABASE_URL : Project URL (https://xxx.supabase.co).
+- SUPABASE_ANON_KEY : clé publique publishable (sb_publishable_...) ou ancienne anon key. **Jamais la clé secret ou service_role.**
+- SERPER_API_KEY : la clé Google Serper existante, uniquement côté serveur.
+- WEB_DAILY_LIMIT : facultatif, 200 par défaut par instance chaude ; ce n'est pas un quota global.
+
+Redéployer et ouvrir l'URL HTTPS sur Android Chrome / iPhone Safari. Connectez-vous avec chaque compte. Menu de navigateur > Ajouter à l'écran d'accueil / Installer (iPhone : Ouvrir comme app web). La recherche externe est protégée par le jeton Supabase et n'a pas de second code d'accès.
+
+## 4. Vérifier avant le client
+- Deux téléphones : scanner le même produit sur chacun, vérifier que les quantités s'additionnent à 2.
+- Vérifier les droits : agent sans onglet Admin ; compte admin avec activité et synthèse. Agent ne peut retirer que ses propres unités ; admin peut corriger les quantités globales. Modifications des fiches journalisées.
+- Caméra, bip, permission et lecture de code sur Android/iPhone. La reconnaissance automatique n'ouvre pas le clavier. Un même code reste bloqué jusqu'à un code différent ou fermeture/réouverture du scanner : utiliser +1 unité pour les unités identiques.
+- Recherche Google/Serper et photos : les sources compatibles sont automatiquement rapprochées ; une contradiction nécessite validation physique. La photo n'est fournie que par une source compatible quand disponible ; sinon icône neutre ou ajout manuel.
+- Vérifier la synchronisation après perte de réseau : l'app signale une écriture non confirmée et propose Réessayer avec le même identifiant. Pas de comptage cloud hors ligne garanti. Le rafraîchissement partagé se fait toutes les 4 secondes pendant que l'application est visible, pas par WebSocket.
+- Export CSV depuis Admin : ouvre dans Excel en UTF-8, séparateur point-virgule ; importer code_barres en tant que Texte. Export de l'historique séparé. Les photos ajoutées sont stockées sur Supabase et ont des liens publics par URL, ne pas téléverser de photos personnelles/confidentielles. Pour les photos externes, vérifier les droits de publication avant le site client.
+
+## 5. Tests et limites
+npm test (tests simulés de validation/lookup, rôles démo, idempotence et accès API). L'installation Vercel, le SQL sur votre propre Supabase, la concurrence réelle et la caméra/son restent à valider avec le protocole ci-dessus. Le navigateur de test de l'environnement de création n'a pas pu être lancé. Le plan Vercel Hobby est réservé à l'usage personnel/non commercial ; vérifier le plan adapté à l'activité. Surveiller les quotas Supabase et Serper.
