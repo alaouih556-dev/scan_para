@@ -1,0 +1,46 @@
+PARAMAZAR — Connexion par profils (V5)
+=====================================
+Prérequis : projet ParaStock V4 déjà configuré et supabase/setup.sql déjà exécuté.
+Sauvegardez la base avant la migration. Elle conserve les produits, quantités et événements.
+La migration désactive l'ancien chemin de connexion Supabase Auth et sépare profiles de auth.users.
+Les éventuels utilisateurs Auth existants ne sont ni modifiés ni supprimés.
+
+1. Copier le contenu de ce ZIP dans le dossier ParaStock existant.
+   Accepter les remplacements, fusionner les dossiers. Garder .git et .env.
+   Ne pas relancer l'ancien supabase/setup.sql.
+
+2. Supabase > SQL Editor > New query :
+   Ouvrir supabase/01_profiles_migration.sql, tout copier, Run.
+   Puis New query : copier supabase/02_create_accounts.sql, Run.
+   Le résultat contient les identifiants admin, laarbi et hasna et leurs mots de passe initiaux.
+   Conserver ces mots de passe en lieu sûr, communiquer chaque mot de passe uniquement à son utilisateur.
+   La requête ne recrée pas les comptes existants. Pour ajouter d'autres personnes éditer la liste VALUES.
+   Pour changer un mot de passe : utiliser 03_reset_password.sql en changeant l'identifiant.
+   Pour désactiver un compte : UPDATE public.profiles SET active=false WHERE username='laarbi';
+   Aucun ajout à Authentication > Users nécessaire.
+
+3. Vercel > Settings > Environment Variables :
+   SUPABASE_URL : conserver la valeur existante.
+   SUPABASE_SECRET_KEY : ajouter la clé sb_secret_... depuis Supabase Settings > API Keys > Secret keys.
+   Sinon SUPABASE_SERVICE_ROLE_KEY : l'ancienne clé service_role.
+   La clé secrète ne doit jamais être exposée dans le navigateur, placée dans Git ou communiquée.
+   SUPABASE_ANON_KEY existante : inutile pour V5 mais peut rester.
+   SERPER_API_KEY : conserver.
+   Cibler Production (et Preview uniquement si désiré).
+
+4. PowerShell dans le dossier ParaStock :
+   git add -A
+   git commit -m "Connexion par profils V5"
+   git push origin main
+   Attendre le nouveau déploiement.
+
+5. Ouvrir https://scanpara.vercel.app sur téléphone, quitter le mode démo,
+   actualiser la page, entrer admin et le mot de passe retourné par SQL.
+   Tester connexion admin, agent, scan et quantité sur deux téléphones.
+   Vérifier les tables public.products et public.inventory_events.
+   Une session dure 24 h. Les anciennes sessions Auth ne sont plus utilisées.
+   Une erreur après 5 mots de passe incorrects bloque le compte pendant 15 min.
+   Les données démo locales ne sont pas importées dans les données réelles.
+
+Validation locale : 24 tests Node.js, syntaxe JS contrôlée.
+Non validé contre le projet Supabase/Vercel réel (aucun accès aux identifiants).
