@@ -16,3 +16,6 @@ test('search automatic with server key, no access code',async()=>{
  assert.equal(result.status,'found');assert.ok(calls.some(url=>url.includes('serper')));
 });
 test('authenticated endpoint works without a separate search code',async()=>{let result;const res={setHeader(){},status(n){this.code=n;return this},json(j){result=j;return this}};await makeHandler(code=>lookup(code,async()=>({ok:false,status:404})),async()=>true)({method:'GET',query:{code:'3455540004532'}},res);assert.equal(result.status,'found')});
+test('V6 infers brand and accepts compatible wording',()=>{const r=compare([{name:'La Roche-Posay Cicaplast Baume B5+ 40 ml',source:'one'},{name:'Cicaplast Baume B5+ Ultra Réparateur 40 ml',source:'two'}]);assert.equal(r.status,'found');assert.equal(r.product.brand,'La Roche-Posay')});
+test('V6 SPF variant remains review',()=>assert.equal(compare([{name:'La Roche-Posay Cicaplast Baume B5+ 40 ml',source:'one'},{name:'La Roche-Posay Cicaplast Baume B5+ SPF50 40 ml',source:'two'}]).status,'review'));
+test('V6 repeated domain does not create confirmation',()=>assert.equal(compare([{name:'Cicaplast Baume B5+ 40 ml',source:'one'},{name:'Cicaplast Baume B5+ 40 ml',source:'one'}]).status,'review'));

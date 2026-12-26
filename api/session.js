@@ -1,5 +1,5 @@
 import {ApiError,loginBucket,request,rpc,sessionCookie,upload} from '../lib/server-auth.js';
-const actions=new Set(['profile','products','count','edit','history','summary','logout','upload']);
+const actions=new Set(['profile','products','count','edit','history','summary','logout','upload','create_account']);
 export function makeSessionHandler(env=process.env,fetcher=fetch){
  return async(req,res)=>{
   res.setHeader('Cache-Control','no-store');
